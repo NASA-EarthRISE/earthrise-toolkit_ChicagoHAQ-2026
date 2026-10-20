@@ -1,3 +1,8 @@
+
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23510659.svg)](https://doi.org/10.5281/zenodo.23510659)
+
+
+
 # Regional Ozone Precursor Dashboard
 
 ![Regional Ozone Precursor Dashboard Heading](docs/screenshots/ROPD_Heading.png)
