@@ -25,6 +25,16 @@ def map_data_dir():
     return root
 
 
+def map_file(directory, filename):
+    """Only expose map products directly inside the selected source directory."""
+    name = Path(filename)
+    if (name.name != filename or name.suffix.lower() not in {".geojson", ".json", ".csv"}
+            or filename.startswith(".") or ":" in filename):
+        return None
+    path = directory / name
+    return path if not path.is_symlink() and path.is_file() else None
+
+
 def map_context(request):
     root = map_data_dir()
     return {"demo_mode": root == demo_dir() or (root / ".pilot").is_file()}

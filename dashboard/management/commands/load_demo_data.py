@@ -1,5 +1,6 @@
 """Install a local copy of the bundled map week without altering study data."""
 import hashlib
+import json
 from pathlib import Path
 import re
 import shutil
@@ -28,6 +29,24 @@ def unpack(bundle, folder):
                 shutil.copyfileobj(src, dest)
 
 
+def verify_files(folder):
+    """Check names and contents, including installs that already have a marker."""
+    path = Path(settings.BASE_DIR) / "sample-data" / "manifest.json"
+    expected = json.loads(path.read_text(encoding="utf-8"))
+    actual = {}
+    for source in SOURCES:
+        directory = folder / source
+        if directory.is_symlink():
+            raise CommandError(f"Unexpected demo contents: {directory}")
+        for item in directory.glob("*"):
+            if item.is_symlink() or not item.is_file():
+                raise CommandError(f"Unexpected demo contents: {item}")
+            with item.open("rb") as stream:
+                actual[f"{source}/{item.name}"] = hashlib.file_digest(stream, "sha256").hexdigest()
+    if actual != expected:
+        raise CommandError(f"Unexpected demo contents. Move {folder} aside and run again.")
+
+
 class Command(BaseCommand):
     help = "Install the bundled September 1-7, 2025 map demo without downloading anything."
     requires_system_checks = []
@@ -39,9 +58,7 @@ class Command(BaseCommand):
                 marker = target / ".installed"
                 if not marker.is_file() or marker.read_text(encoding="ascii") != SHA256:
                     raise CommandError(f"Existing folder left untouched: {target}")
-                count = sum(1 for source in SOURCES for p in (target/source).glob("*") if p.is_file())
-                if count != 67:
-                    raise CommandError(f"Unexpected demo contents. Move {target} aside and run again.")
+                verify_files(target)
                 self.stdout.write("Demo already installed.")
             else:
                 target.parent.mkdir(parents=True, exist_ok=True)
@@ -55,6 +72,7 @@ class Command(BaseCommand):
                         staging = Path(tmp) / "demo"
                         staging.mkdir()
                         unpack(bundle, staging)
+                        verify_files(staging)
                         (staging / ".installed").write_text(SHA256, encoding="ascii")
                         staging.rename(target)
                 self.stdout.write(self.style.SUCCESS(f"Installed demo in {target}"))

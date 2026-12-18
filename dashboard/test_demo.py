@@ -21,7 +21,8 @@ class ViewerDemoTests(SimpleTestCase):
         root = Path(work.name)
         self.archive = root / "sample-data" / ARCHIVE
         self.archive.parent.mkdir()
-        shutil.copyfile(settings.BASE_DIR / "sample-data" / ARCHIVE, self.archive)
+        for name in (ARCHIVE, "manifest.json"):
+            shutil.copyfile(settings.BASE_DIR / "sample-data" / name, self.archive.parent / name)
         self.enterContext(self.settings(BASE_DIR=root, MAP_DATA_DIR=None))
         self.enterContext(patch("dashboard.views.log_activity"))
 
@@ -54,7 +55,12 @@ class ViewerDemoTests(SimpleTestCase):
                 self.assertIn(name, {f["filename"] for f in listing["files"]})
                 export = self.client.get("/api/export-data-file/", {"source":kind,"file":name})
                 self.assertEqual(response.content, export.content)
-        (demo_dir() / "tempo" / "TEMPOdates.json").unlink()
+        index = demo_dir() / "tempo" / "TEMPOdates.json"
+        index.write_text("[]", encoding="utf-8")
+        with self.assertRaisesMessage(CommandError, "Unexpected demo contents"):
+            self.install()
+        self.assertEqual(index.read_text(), "[]")
+        index.unlink()
         with self.assertRaisesMessage(CommandError, "Unexpected demo contents"):
             self.install()
 
@@ -71,6 +77,20 @@ class ViewerDemoTests(SimpleTestCase):
         with self.settings(MAP_DATA_DIR=str(demo_dir())):
             self.assertEqual(map_data_dir(), demo_dir())
         self.assertEqual(path.read_text(), '["2024-01-01"]')
+
+    def test_external_directory_exposes_only_map_products(self):
+        root = self.archive.parent / "custom"
+        source = root / "tempo"
+        source.mkdir(parents=True)
+        (source / "notes.txt").write_text("private")
+        (source / "TEMPOdates.json").write_text('["2025-09-04"]')
+        with self.settings(MAP_DATA_DIR=str(root)):
+            files = self.client.get("/api/list-data-files/", {"source":"tempo"}).json()["files"]
+            self.assertEqual([f["filename"] for f in files], ["TEMPOdates.json"])
+            self.assertEqual(self.client.get("/data/tempo/TEMPOdates.json").json(), ["2025-09-04"])
+            self.assertEqual(self.client.get("/data/tempo/notes.txt").status_code, 404)
+            response = self.client.get("/api/export-data-file/", {"source":"tempo","file":"notes.txt"})
+            self.assertEqual(response.status_code, 404)
 
     def test_invalid_bundle_or_existing_folder(self):
         self.archive.write_bytes(b"bad archive")

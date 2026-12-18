@@ -21,17 +21,16 @@ Dashboard. It generates:
         monthly_community_YYYY-MM.geojson
 
     Date lists
+        TEMPOdates.json
         TEMPOdaily_dates.json
         TEMPOmonthly_dates.json
 
 All filenames exactly match what map.html and data_loader.js expect.
 
 Usage:
-    python process_tempo.py \
-        --input tempo.nc \
-        --communities ChicagoCommunityAreas.geojson \
-        --output tempo_data \
-        --resolution 0.01
+    python "processing-scripts/Unified TEMPO Processing.py" --input raw/tempo \
+        --communities dashboard/static/dashboard/layers/ChicagoCommunityAreas.geojson \
+        --output processed/tempo --resolution 0.01
 """
 import argparse
 import json

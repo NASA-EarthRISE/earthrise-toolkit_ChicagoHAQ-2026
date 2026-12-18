@@ -2,27 +2,32 @@
 import argparse
 import hashlib
 import io
+import json
 from pathlib import Path
 import tarfile
 
 
 def build(source, output):
-    files = [source / folder / path.name
-             for folder in ("clarity", "tempo", "fused")
-             for path in sorted((source / folder).iterdir())
-             if path.suffix in {".geojson", ".csv", ".json"}
-             and path.name not in {"metadata.json", "estimate_hourly_regrid.csv"}]
-    if len(files) != 67:
-        raise ValueError(f"Expected 67 processed viewer files, found {len(files)}")
+    # Keep unrelated exports, local configuration and intermediate files private.
+    names = json.loads(Path(__file__).with_name("manifest.json").read_text(encoding="utf-8"))
+    hashes = {}
+    manifest = output.with_name("manifest.json")
+    if manifest.exists():
+        raise FileExistsError(f"Use a new output directory: {manifest}")
     with tarfile.open(output, "x:xz", preset=6, format=tarfile.USTAR_FORMAT) as archive:
-        for path in files:
-            if path.is_symlink() or not path.is_file():
+        for name in names:
+            path = source / name
+            if not path.resolve().is_relative_to(source.resolve()) or path.is_symlink() or not path.is_file():
                 raise ValueError(path)
             # Avoid storing timestamps, local user names, and OS-specific newlines.
             content = path.read_bytes().replace(b"\r\n", b"\n")
-            info = tarfile.TarInfo(path.relative_to(source).as_posix())
+            hashes[name] = hashlib.sha256(content).hexdigest()
+            info = tarfile.TarInfo(name)
             info.size = len(content)
             archive.addfile(info, io.BytesIO(content))
+    with manifest.open("x", encoding="utf-8", newline="\n") as stream:
+        json.dump(hashes, stream, indent=2)
+        stream.write("\n")
     digest = hashlib.sha256(output.read_bytes()).hexdigest()
     print(output.name, output.stat().st_size, digest)
 

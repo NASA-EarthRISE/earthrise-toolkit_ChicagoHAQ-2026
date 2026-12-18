@@ -72,12 +72,18 @@ def install(data, validate_only=False):
     sensor_summary(data)
     files = {}
     root = REPO_ROOT / "dashboard" / "data"
-    for kind in ("clarity","tempo","fused"):
-        folder = data / 'processed' / kind
-        validate(folder)
-        for src in sorted(folder.iterdir()):
-            if src.name not in {"estimate_hourly_regrid.csv","metadata.json"}:
-                files[root / kind / src.name] = src
+    # Only install published map products, even if the source contains other files.
+    products = json.loads((REPO_ROOT / "sample-data" / "manifest.json").read_text(encoding="utf-8"))
+    processed = data / "processed"
+    for name in products:
+        src = processed / name
+        dest = root / name
+        if (src.is_symlink() or not src.is_file() or not src.resolve().is_relative_to(processed.resolve())
+                or not dest.resolve().is_relative_to(root.resolve())):
+            raise ValueError(f"Unexpected pilot file: {name}")
+        files[dest] = src
+    for kind in ("clarity", "tempo", "fused"):
+        validate(processed / kind)
     files[root / "dates.json"] = data / "processed" / "clarity" / "dates.json"
     if validate_only:
         print(f"Validated {len(files)-1} map files under {data / 'processed'}")
