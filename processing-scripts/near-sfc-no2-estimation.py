@@ -181,10 +181,7 @@ scale_factors = pd.DataFrame(scale_factor_rows)
 
 scale_factor_means = scale_factors.pivot(index=['season', 'weekday'], columns='variable', values='mean').add_prefix('scale_mean_')
 scale_factor_values = scale_factors.pivot(index=['season', 'weekday'], columns='variable', values='scale_factor').add_prefix('scale_fact_')
-scale_factor_wide = pd.concat([scale_factor_means, scale_factor_val])
-
-pixel_rast = rel_ent_pixel_wide.set_index(['latitude', 'longitude']).to_xarray()
-
+scale_factor_wide = pd.concat([scale_factor_means, scale_factor_values], axis=1).reset_index()
 
 scale_factors.to_csv(DATA_DIR / 'seasonal-weekday-scale-factors.csv', index=False)
 scale_factor_wide.to_csv(DATA_DIR / 'seasonal-weekday-scale-factors-wide.csv', index=False)

@@ -33,18 +33,15 @@ Usage:
         --output tempo_data \
         --resolution 0.01
 """
-import os
 import argparse
 import json
 from pathlib import Path
-from collections import defaultdict
 
 import numpy as np
 import pandas as pd
 import geopandas as gpd
 from shapely.geometry import Polygon
 
-import rioxarray as rxr
 import xarray as xr
 
 
@@ -79,57 +76,42 @@ def write_geojson(features, file_path):
 # ---------------------------------------------------------------------------
 def process_tempo(input_folder, communities_file, output_dir, half_width):
 
-    out = Path(output_dir)
-    out.mkdir(parents=True, exist_ok=True)
+    write_maps(read_scans(input_folder), communities_file, output_dir, half_width)
 
 
-    # -----------------------------------------------------------------------
-    # 0. CLEAN AND CONDENSE DATA
-    all_results_stored= []
-    for filename in os.listdir(input_folder):
-        file_path = os.path.join(input_folder, filename)
-        all_results_stored += [file_path]
-        if os.path.isfile(file_path):
-            print(filename)
-
-    # Create empty lists for the TEMPO NO2 and QC data:
-    data_list_no2 = []
-    data_list_qc = []
-    data_list_clouds = []
-    data_list_solarZ = []
-    data_list_pbl = []
-
-    # Loop through the result files:
-    for result_file in sorted(all_results_stored):
-        # For each file, add the NO2 or QC data from that file to the appropriate list:
-        data_list_no2 += [xr.open_datatree(result_file)['product/vertical_column_troposphere']]
-        data_list_qc += [xr.open_datatree(result_file)['product/main_data_quality_flag']]
-        data_list_clouds += [xr.open_datatree(result_file)['support_data/eff_cloud_fraction']]
-        data_list_solarZ += [xr.open_datatree(result_file)['geolocation/solar_zenith_angle']]
-        data_list_pbl += [xr.open_datatree(result_file)['support_data/pbl_height']]
-
-    # Concatenate each list into a Dataset along the time dimenion:
-    tempo_data_no2 = xr.concat(data_list_no2,dim='time')
-    tempo_data_qc = xr.concat(data_list_qc,dim='time')
-    tempo_data_clouds = xr.concat(data_list_clouds,dim='time')
-    tempo_data_solarZ = xr.concat(data_list_solarZ,dim='time')
-    tempo_data_pbl = xr.concat(data_list_pbl,dim='time')
-
-    # Merge both Datasets together:
-    tempo_data = xr.merge([tempo_data_no2,tempo_data_qc,tempo_data_clouds, tempo_data_solarZ, tempo_data_pbl])
+def read_scans(input_folder):
+    fields = [
+        "product/vertical_column_troposphere",
+        "product/main_data_quality_flag",
+        "support_data/eff_cloud_fraction",
+        "geolocation/solar_zenith_angle",
+        "support_data/pbl_height",
+    ]
+    scans = []
+    for path in sorted(Path(input_folder).glob("*.nc")):
+        with xr.open_datatree(path, engine="h5netcdf") as tree:
+            scan = xr.merge([tree[field] for field in fields]).load()
+            scans.append(scan)
+    if not scans:
+        raise ValueError("No TEMPO .nc files found")
+    tempo_data = xr.concat(scans, dim="time", join="exact").sortby("time")
+    if tempo_data.indexes["time"].has_duplicates:
+        raise ValueError("Duplicate scan times")
+    print(f"Loaded {len(scans)} TEMPO scans")
 
     # Clean the data (only high-quality pixels with low cloud fraction)
     filter_qa = tempo_data['main_data_quality_flag'] == 0
     filter_clouds = tempo_data['eff_cloud_fraction'] < 0.1 # conservative cloud 
-    ds = tempo_data.where(filter_qa & filter_clouds).squeeze()
+    return tempo_data.where(filter_qa & filter_clouds)
+
+
+def write_maps(ds, communities_file, output_dir, half_width):
+    out = Path(output_dir)
+    out.mkdir(parents=True, exist_ok=True)
 
     # rename longitude and latitude to x and y for consistency with the rest of the code
     ds = ds.rename({"longitude": "x","latitude": "y"})
 
-    # Examine the result:
-    ds
-
-    print("Loading TEMPO NetCDF...")
     # -----------------------------------------------------------------------
     # 1. GRID-CELL MODE (NO REGRID)
     # -----------------------------------------------------------------------
@@ -205,7 +187,7 @@ def process_tempo(input_folder, communities_file, output_dir, half_width):
     x_min, x_max = float(ds_hourly.x.min()), float(ds_hourly.x.max())
     y_min, y_max = float(ds_hourly.y.min()), float(ds_hourly.y.max())
 
-    spacing = half_width * 2  # i.e., 0.02-degree spacing for grid points
+    spacing = 0.01  # Sample the native pixels for smaller community polygons.
     new_x = np.arange(x_min, x_max + spacing / 2, spacing)
     new_y = np.arange(y_max, y_min - spacing / 2, -spacing)
 
@@ -221,24 +203,20 @@ def process_tempo(input_folder, communities_file, output_dir, half_width):
 
     regrid_gdf = regrid_gdf.to_crs(communities.crs)
 
+    def community_means(group):
+        # Aggregate the joined grid values, then attach the original polygons.
+        joined = gpd.sjoin(
+            group, communities[[name_field, "geometry"]], how="inner", predicate="within"
+        )
+        values = joined.groupby(name_field)["vertical_column_troposphere"].mean()
+        return communities.merge(values, on=name_field, how="left")
+
     # DAILY COMMUNITY
     print("Generating daily community averages...")
     for date, group in regrid_gdf.groupby(regrid_gdf["time"].dt.date):
         date_str = pd.Timestamp(date).strftime("%Y-%m-%d")
 
-        joined = gpd.sjoin(
-            group,
-            communities[[name_field, "geometry"]],
-            how="left",
-            predicate="within",
-        )
-
-        # Dissolve by community
-        dissolved = joined.dissolve(
-            by=name_field,
-            aggfunc={"vertical_column_troposphere": "mean"}
-        ).reset_index()
-
+        dissolved = community_means(group)
         file_path = out / f"day_community_{date_str}.geojson"
         write_geojson(dissolved, file_path)
         print(file_path.name)
@@ -248,18 +226,7 @@ def process_tempo(input_folder, communities_file, output_dir, half_width):
     for month_period, group in regrid_gdf.groupby(regrid_gdf["time"].dt.to_period("M")):
         month_str = str(month_period)
 
-        joined = gpd.sjoin(
-            group,
-            communities[[name_field, "geometry"]],
-            how="left",
-            predicate="within",
-        )
-
-        dissolved = joined.dissolve(
-            by=name_field,
-            aggfunc={"vertical_column_troposphere": "mean"}
-        ).reset_index()
-
+        dissolved = community_means(group)
         file_path = out / f"monthly_community_{month_str}.geojson"
         write_geojson(dissolved, file_path)
         print(file_path.name)
@@ -268,6 +235,9 @@ def process_tempo(input_folder, communities_file, output_dir, half_width):
     # 3. DATE FILES
     # -----------------------------------------------------------------------
     print("Writing TEMPO date lists...")
+
+    with open(out / "TEMPOdates.json", "w") as f:
+        json.dump(sorted(daily_dates), f, indent=2)
 
     with open(out / "TEMPOdaily_dates.json", "w") as f:
         json.dump(sorted(daily_dates), f, indent=2)
