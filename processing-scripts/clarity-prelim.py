@@ -6,15 +6,7 @@ import matplotlib.pyplot as plt
 import geopandas as gpd
 import matplotlib.colors as mcolors
 
-
-#Define the path where your data is stored.
-datapath = "/home/nlring/Documents/01_Research/larc-chicago-haq/datasets/"
-
-#Define community shapefile path
-community_shapefiles = (
-                        "/home/nlring/Documents/01_Research/larc-chicago-haq/shapefiles/"
-                        "ChicagoCommunityAreasBoundaries/geo_export_6383d95e-1e67-4fe2-8f45-534d73a53a92.shp"
-                        )
+from processing_paths import CLARITY_CSV, COMMUNITY_AREAS
 
 #Defines custom color map for plots
 colors = ['#dadaeb','#bcbddc',
@@ -22,15 +14,12 @@ colors = ['#dadaeb','#bcbddc',
           '#807dba','#6a51a3','#54278f','#3f007d']
 cmap = mcolors.LinearSegmentedColormap.from_list('purples_custom', colors)
 
-#Load in community shapefile
-chi_communities = gpd.read_file(community_shapefiles)
+#Load Chicago community boundaries
+chi_communities = gpd.read_file(COMMUNITY_AREAS)
 chi_communities = chi_communities.set_crs("EPSG:4326")
 
-#Define filename for dataset here.
-file_dir = datapath + "Open_Air_Chicago_Individual_Measurements_20260615.csv"
-
 #Read in the full dataset for clarity sensors
-cook_full = pd.read_csv(file_dir)
+cook_full = pd.read_csv(CLARITY_CSV)
 
 #Subset the data for our variables of interest
 cook_clarity = cook_full[['sensor_name', 'latitude', 'longitude', 'time',
@@ -66,7 +55,7 @@ cook_clarity_na_count = (
 
 cook_clarity_na_count.rename(columns={"no2ConcIndividual.value": "percent_missing_no2"}, inplace=True)
 
-# cook_clarity_na_count.to_csv("~/Documents/01_Research/larc-chicago-haq/datasets/missing-output.csv")
+# cook_clarity_na_count.to_csv(CLARITY_CSV.with_name("missing-output.csv"))
 
 #Convert above dataframe to geopandas dataframe
 #important to assign longitude and latitude for plotting

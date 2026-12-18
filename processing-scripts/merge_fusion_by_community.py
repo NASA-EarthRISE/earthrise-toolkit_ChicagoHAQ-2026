@@ -9,8 +9,9 @@ Input fusion CSV expected columns:
     time           timestamp
     no2_estimate   NO2 estimate
 
-Community GeoJSON:
-    C:\Users\kphung\Documents\Temp Folder\community_areas.geojson
+To prepare input for both community statistics scripts, run from the repo root:
+    python processing-scripts/merge_fusion_by_community.py \
+        --fusion-csv Data/fused_hourly_regrid.csv --out-csv Data/fusion_by_community.csv
 
 Output:
     One row per community area per timestamp.
@@ -23,8 +24,7 @@ from pathlib import Path
 import pandas as pd
 import geopandas as gpd
 
-
-DEFAULT_COMMUNITY_GEOJSON = r"C:\Users\kphung\Documents\Temp Folder\community_areas.geojson"
+from processing_paths import COMMUNITY_AREAS
 
 COMMUNITY_NAME_CANDIDATES = [
     "community",
@@ -323,8 +323,8 @@ def main():
 
     parser.add_argument(
         "--communities",
-        default=DEFAULT_COMMUNITY_GEOJSON,
-        help="Path to community_areas.geojson",
+        default=COMMUNITY_AREAS,
+        help="Community GeoJSON (defaults to the dashboard's ChicagoCommunityAreas.geojson)",
     )
 
     parser.add_argument(

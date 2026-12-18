@@ -1,10 +1,12 @@
 import pandas as pd
 
-master_path = r"C:\Users\kphung\Documents\Temp Folder\2026_Sum_LaRC_Chicago_HAQ\dashboard\data\community_statistics\community_no2_master.parquet"
-fused_path = r"C:\Users\kphung\Documents\Temp Folder\fusion_by_community.csv"
+from processing_paths import COMMUNITY_STATS_DIR, FUSION_CSV
+
+master_path = COMMUNITY_STATS_DIR / "community_no2_master.parquet"
+output_path = COMMUNITY_STATS_DIR / "community_no2_master_with_fused.parquet"
 
 master_df = pd.read_parquet(master_path)
-fused_df = pd.read_csv(fused_path)
+fused_df = pd.read_csv(FUSION_CSV)
 
 fused_df["date"] = pd.to_datetime(fused_df["date"])
 
@@ -36,8 +38,6 @@ combined = pd.concat(
     [master_df, fused_df],
     ignore_index=True
 )
-
-output_path = r"C:\Users\kphung\Documents\Temp Folder\2026_Sum_LaRC_Chicago_HAQ\dashboard\data\community_statistics\community_no2_master_with_fused.parquet"
 
 combined.to_parquet(
     output_path,

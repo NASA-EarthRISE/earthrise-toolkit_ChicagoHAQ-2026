@@ -2,6 +2,8 @@ import xarray as xr
 import pandas as pd
 import numpy as np
 
+from processing_paths import CLARITY_CSV, DATA_DIR, HOURLY_CSV
+
 #This file outputs two datasets, one is an unaggregated combination of 
 #TEMPO, MERRA2, and Clarity sensors. It has mismatched 
 
@@ -11,26 +13,18 @@ import numpy as np
 # Toggle whether to output files. 
 write_files = True 
 
-datapath = "/home/nlring/Documents/01_Research/larc-chicago-haq/datasets/"
-
 #Define the path where the tempo files are stored.
-tempo_path = datapath + "tempo.nc"
-tempo_addvar_path = datapath + "tempo_addVar.nc"
+tempo_path = DATA_DIR / "tempo.nc"
+tempo_addvar_path = DATA_DIR / "tempo_addVar.nc"
 
 #Define merra path
-merra_path = datapath + "merra2_subset.nc"
-
-#Define clarity path
-clarity_path = datapath + "Open_Air_Chicago_Individual_Measurements_20260615.csv"
+merra_path = DATA_DIR / "merra2_subset.nc"
 
 #define where to save unaggregated dataset
-unagg_save_name = datapath + "fulldat-unaggregated.csv"
+unagg_save_name = DATA_DIR / "fulldat-unaggregated.csv"
 
 #Define where to save pixel-masked dataset
-masked_save_name = datapath + "fulldat-unaggregated-pixelmask.csv"
-
-#Define where to save the pixel-masked, hourly-averaged timeseries
-hr_ts_save_name = datapath + "fulldat-hourly-timeseries.csv"
+masked_save_name = DATA_DIR / "fulldat-unaggregated-pixelmask.csv"
 
 #------------------------------------------------------------------------------------#
 
@@ -204,7 +198,7 @@ tm_subset["datetime"] = (
 print("MERRA2 loaded.")
 
 # Load clarity data .csv
-clarity_full_dat = pd.read_csv(clarity_path)
+clarity_full_dat = pd.read_csv(CLARITY_CSV)
 
 print("Clarity data loaded.")
 
@@ -322,5 +316,5 @@ hourly_dat = (
 
 if write_files==True:
     print("Saving...")
-    hourly_dat.to_csv(hr_ts_save_name)
+    hourly_dat.to_csv(HOURLY_CSV)
 

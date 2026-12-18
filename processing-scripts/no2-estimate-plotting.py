@@ -13,6 +13,9 @@ from sklearn.metrics import mean_squared_error, r2_score, root_mean_squared_erro
 from sklearn.preprocessing import StandardScaler
 
 import warnings
+
+from processing_paths import ESTIMATES_CSV, MODEL_VALUES_CSV
+
 warnings.filterwarnings('ignore')
 
 # Change some of the default xarray settings
@@ -23,11 +26,9 @@ def rmse(x,y):
     return out
 
 
-datapath = "/home/nlring/Documents/01_Research/larc-chicago-haq/datasets/"
+model_vals = pd.read_csv(MODEL_VALUES_CSV)
 
-model_vals = pd.read_csv(datapath+"seasonal-weekday-model-values.csv")
-
-estimates_df = pd.read_csv(datapath+"seasonal-dayofweek-no2-estimates.csv")
+estimates_df = pd.read_csv(ESTIMATES_CSV)
 
 season_order = sorted(model_vals['season'].dropna().unique())
 
@@ -57,7 +58,7 @@ weekday_map = {
     6: 'Sunday'
 }
 
-seasonal_weekday = pd.read_csv(datapath+"seasonal-dayofweek-no2-estimates.csv")
+seasonal_weekday = pd.read_csv(ESTIMATES_CSV)
 seasonal_weekday['datetime'] = pd.to_datetime(seasonal_weekday['datetime'], errors='coerce')
 seasonal_weekday['hour'] = seasonal_weekday['datetime'].dt.hour
 seasonal_weekday['weekday'] = seasonal_weekday['datetime'].dt.weekday
