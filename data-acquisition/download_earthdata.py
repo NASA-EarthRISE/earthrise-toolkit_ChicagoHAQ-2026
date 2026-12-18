@@ -31,7 +31,12 @@ class Earthdata(requests.Session):
         super().__init__()
         self.trust_env = False
         path = Path.home() / ("_netrc" if os.name == "nt" else ".netrc")
-        self.login = netrc.netrc(str(path)).authenticators("urs.earthdata.nasa.gov")
+        try:
+            self.login = netrc.netrc(str(path)).authenticators("urs.earthdata.nasa.gov")
+        except (OSError, netrc.NetrcParseError):
+            self.login = None
+        if not self.login:
+            raise SystemExit(f"Configure urs.earthdata.nasa.gov in {path} before downloading NASA data.")
 
     def rebuild_auth(self, request, response):
         request.headers.pop("Authorization", None)
@@ -90,7 +95,12 @@ if __name__ == "__main__":
     fields = TEMPO if args.kind == "tempo" else MERRA
     raw = args.data / "raw" / args.kind
     raw.mkdir(parents=True, exist_ok=True)
-    urls = catalog(args.kind, args.start, args.start+timedelta(days=args.days-1))
+    # Bound each catalog query so even a long study stays below CMR's page limit.
+    urls = []
+    for offset in range(0, args.days, 28):
+        start = args.start + timedelta(days=offset)
+        end = start + timedelta(days=min(args.days-offset, 28)-1)
+        urls.extend(catalog(args.kind, start, end))
     print(len(urls), "files starting in range", flush=True)
     if not urls:
         raise ValueError("No matching granules")

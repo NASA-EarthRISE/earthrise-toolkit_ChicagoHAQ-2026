@@ -2,8 +2,17 @@
 .gitignore
 
 # Virtual environments
+.venv/
+venv/
 .venvv/
 .venv django/
+
+# Local acquisition outputs and credentials
+/raw/
+/intermediate/
+/processed/
+.netrc
+_netrc
 
 # Python
 __pycache__/

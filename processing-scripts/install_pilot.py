@@ -68,7 +68,7 @@ def validate(folder):
                 raise ValueError(f'Unexpected timestamp in {path}')
 
 
-def install(data):
+def install(data, validate_only=False):
     sensor_summary(data)
     files = {}
     root = REPO_ROOT / "dashboard" / "data"
@@ -79,6 +79,9 @@ def install(data):
             if src.name not in {"estimate_hourly_regrid.csv","metadata.json"}:
                 files[root / kind / src.name] = src
     files[root / "dates.json"] = data / "processed" / "clarity" / "dates.json"
+    if validate_only:
+        print(f"Validated {len(files)-1} map files under {data / 'processed'}")
+        return
     for dest, src in files.items():
         if dest.exists() and not filecmp.cmp(src, dest, shallow=False):
             raise FileExistsError(f"Refusing to replace {dest}")
@@ -87,10 +90,14 @@ def install(data):
             dest.parent.mkdir(parents=True, exist_ok=True)
             with src.open('rb') as reader, dest.open('xb') as writer:
                 shutil.copyfileobj(reader, writer)
+    (root / ".pilot").touch(exist_ok=True)
     print(f"Verified {len(files)} viewer products under {root}")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("data",type=Path)
-    install(parser.parse_args().data.resolve())
+    parser.add_argument("--validate-only", action="store_true",
+                        help="Prepare and validate the external files without installing them")
+    args = parser.parse_args()
+    install(args.data.resolve(), args.validate_only)

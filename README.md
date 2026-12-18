@@ -29,6 +29,42 @@ The project is built with Django and uses a file-based data architecture, as dat
 
 ---
 
+## Run the map demo
+
+Use Python 3.12 or later in a virtual environment. From the repository root, run the following commands.
+
+```bash
+python -m pip install -r requirements.txt
+python manage.py migrate
+python manage.py load_demo_data
+python manage.py runserver
+```
+
+Open [the daily viewer](http://127.0.0.1:8000/map/daily/). Try September 4, 2025 and switch between **Open Air Chicago**, **TEMPO**, and **Ground Surface Estimate**. Select community areas or press Play to step through dates.
+
+The [4.3 MB sample](sample-data/README.md) contains September 1–7, 2025 UTC. Installation needs about 113 MB of free space and uses no NASA account, API calls or scientific processing packages. The browser still uses internet access for map tiles and JavaScript libraries.
+
+**Demo limits** — Monthly maps summarize this week only. Experimental estimates use one week of data, with no matched observations on September 3. The Community Statistics page continues to show the original study results. See [source credits and the City of Chicago notice](sample-data/README.md).
+
+### Use your own processed data
+
+The installer verifies the archive and installs it once under `dashboard/data/demo/`. Existing `clarity/`, `tempo/` or `fused/` folders directly under `dashboard/data/` take priority as a group. This keeps the demo separate from historical data, even when only one product is available.
+
+You can point `CHICAGO_HAQ_MAP_DATA` at another directory containing those three folders before starting Django. For example, use `$env:CHICAGO_HAQ_MAP_DATA = 'C:\data\chicago'` in PowerShell or `export CHICAGO_HAQ_MAP_DATA=/path/to/chicago` in Bash. To preview the bundled week explicitly, set the variable to `dashboard/data/demo` from the project root. Restart Django after changing the variable.
+
+### Optional raw data acquisition
+
+To fetch source files, install the additional dependencies in a separate environment. The date range is inclusive and uses UTC. NASA downloads require local Earthdata Login configuration and approval of applicable agreements. The city-only option works without NASA access.
+
+```bash
+python -m pip install -r requirements-processing.txt
+python manage.py download_data --start 2025-09-01 --end 2025-09-07
+```
+
+Use `--source clarity`, `--source tempo` or `--source merra2` for one product. Files land under `~/ChicagoHAQ-data/raw/` by default. Set `--output` to choose another parent folder. Downloads leave the active viewer unchanged. See the [reconstruction guide](processing-scripts/PILOT.md) for the processing steps and validation results.
+
+---
+
 ## This Project
 
 Tropospheric ozone is a major public health concern in the Chicago metropolitan area, with nitrogen dioxide (NO<sub>2</sub>) serving as a practical proxy for understanding spatiotemporal patterns of pollution. The NASA EarthRISE Developers Academy Summer 2026 Chicago Health & Air Quality research team worked with partners from the Lake Michigan Air Directors Consortium (LADCO) on a project that aimed to assess regional air quality concerns from potential sources of NO<sub>2</sub> pollution across Chicago and the broader Cook County, Illinois, area. Using TEMPO satellite data and Open Air Chicago ground sensor data collected from September 2025 to June 2026, the team created a fused data product that estimates surface-level NO<sub>2</sub> concentrations from a combination of data sources and estimated parameters. This dashboard visualizes those spatiotemporal trends of NO<sub>2</sub> pollution across Chicago and its community areas.
@@ -57,11 +93,13 @@ We want to thank **Zac Adelman**, **Angie Dickens**, and **Grant Coleman** from 
 
 ## Table of Contents
 
+- [Run the map demo](#run-the-map-demo)
+- [Optional raw data acquisition](#optional-raw-data-acquisition)
 - [This Project](#this-project)
 - [Meet the Team](#meet-the-team)
 - [Tech Stack](#tech-stack)
 - [Prerequisites](#prerequisites)
-  - [1. Python 3.14](#1-python-314)
+  - [1. Python](#1-python)
   - [2. Git](#2-git)
   - [3. A terminal](#3-a-terminal)
   - [4. A code editor (recommended)](#4-a-code-editor-recommended)
@@ -176,9 +214,9 @@ We want to thank **Zac Adelman**, **Angie Dickens**, and **Grant Coleman** from 
 
 Complete every item here before touching any project code. This is a true cold start list for a desktop that has nothing installed.
 
-### 1. Python 3.14
+### 1. Python
 
-This project requires **Python 3.14** (specified in `runtime.txt`).
+The demo was tested on **Python 3.12**. The deployment runtime in `runtime.txt` specifies Python 3.14.
 
 Check if you have it:
 ```bash
@@ -187,12 +225,12 @@ python --version
 python3 --version
 ```
 
-If you don't have Python 3.14, download it from https://www.python.org/downloads/ and install it. Make sure to check **"Add Python to PATH"** during the Windows installer.
+If you need Python 3.12 or later, download it from https://www.python.org/downloads/ and install it. Make sure to check **"Add Python to PATH"** during the Windows installer.
 
 After installing, confirm it works:
 ```bash
 python --version
-# Expected: Python 3.14.x
+# Expected: Python 3.12 or later
 ```
 
 ### 2. Git
@@ -222,8 +260,8 @@ Follow these steps in order. Do not skip steps. Type each command line in the te
 ### Step 1. Clone the repository
 
 ```bash
-git clone https://github.com/NASA-EarthRISE-DevelopersAcademy/develop-AQ_LaRC_2026.git
-cd develop-AQ_LaRC_2026
+git clone https://github.com/NASA-EarthRISE/earthrise-toolkit_ChicagoHAQ-2026.git
+cd earthrise-toolkit_ChicagoHAQ-2026
 ```
 
 You are now inside the project root. All remaining commands run from this directory unless noted otherwise.
@@ -297,7 +335,10 @@ You'll be prompted for a username, email, and password. The email can be left bl
 
 ### Step 6. Start the development server
 
+For the bundled week, run the installer before starting the server. You can skip the installer if you have your own processed data.
+
 ```bash
+python manage.py load_demo_data
 python manage.py runserver
 ```
 
@@ -332,7 +373,7 @@ To stop the server press `CTRL + C`.
 ## Project Structure
 
 ```
-develop-AQ_LaRC_2026/
+earthrise-toolkit_ChicagoHAQ-2026/
 │
 ├── config/                     # Django project configuration
 │   ├── settings.py             # All settings: database, apps, static files, timezone
@@ -667,6 +708,8 @@ if not DEBUG:
 
 ## Processing Raw Data
 
+For the working September sample pipeline, use the [reconstruction guide](processing-scripts/PILOT.md). The overview below describes the original research workflow.
+
 The `processing-scripts/` directory contains Jupyter notebooks and Python scripts that transform raw satellite and ground sensor data into the dashboard-ready data products (GeoJSON, parquet, CSV) stored in `dashboard/data/`.
 
 > **Note:** These scripts are still being organized. Not all data processing steps are fully automated or documented. If you're unsure which script to run for a particular transformation, use these as a starting point and reach out to the [team](#contact) for the latest data pipeline details.
@@ -693,7 +736,7 @@ The general data processing flow from raw satellite/sensor data to dashboard rea
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │  STEP 1: DOWNLOAD RAW DATA                                                  │
-│  Source: NASA Earthdata (TEMPO)  +  OpenAQ API (Open Air Chicago sensors)   │
+│  Source: NASA Earthdata (TEMPO)  +  Chicago Data Portal (Open Air Chicago)   │
 │  Script: clarity-prelim.ipynb                                               │
 │  Output: Raw CSV/NetCDF files                                               │
 └─────────────────────────────────────────────────────────────────────────────┘
@@ -764,7 +807,7 @@ For example, to add new dates of satellite data, a user should download data (TE
 
 The dashboard serves data files directly from the `dashboard/data/` directory. **No code changes are needed** to add new data files. The backend automatically discovers new files through the `_scan_data_files()` function in `views.py`, and the frontend fetches them via `fetch()` calls.
 
-> **Note:** This code already contains a few data files for user testing purposes. After functionality is tested, you can replace these files with the data files with the full dataset provided. 
+See [Run the map demo](#run-the-map-demo) for the bundled week and how to switch to your own directory.
 
 ### Directory structure
 
@@ -1378,8 +1421,8 @@ Think of GitHub as the central "source of truth" that all developers share. Your
 
 ### First-time setup on a new machine
 ```bash
-git clone https://github.com/NASA-EarthRISE-DevelopersAcademy/develop-AQ_LaRC_2026.git
-cd develop-AQ_LaRC_2026
+git clone https://github.com/NASA-EarthRISE/earthrise-toolkit_ChicagoHAQ-2026.git
+cd earthrise-toolkit_ChicagoHAQ-2026
 # Then follow Local Setup steps above
 ```
 

@@ -2,6 +2,8 @@ from django.shortcuts import render
 from django.http import JsonResponse, HttpResponseNotFound, HttpResponse
 from django.conf import settings
 
+from dashboard.map_data import map_data_dir
+
 import re
 import json
 import os
@@ -14,20 +16,11 @@ from django.utils.timezone import datetime, now
 # To define a new URL from urls.py, scroll to the "URL View Requests Defined Below" section at line 164
 # Note: Terminal command for running/updating server = python manage.py runserver
 
-# Add link to website to the server terminal output
-print("View site in browser at: http://127.0.0.1:8000/\n")
-
 # - - -
 
 # Home (System Status) Page: 
 # Capture server startup time when the module is first loaded (server starts)
 SERVER_START_TIME = now()
-
-
-# Local Data Status Check:
-# Checks local data directories for TEMPO, Clarity, and Fused data files
-# and returns status info for the "System Status" section on home page.
-DATA_DIR = os.path.join(settings.BASE_DIR, 'dashboard', 'data')
 
 
 # File-Based Actitivty Log
@@ -97,8 +90,9 @@ def check_data_status():
         'sources': []
     }
 
+    root = map_data_dir()
     # Check TEMPO data
-    tempo_dir = os.path.join(DATA_DIR, 'tempo')
+    tempo_dir = root / 'tempo'
     tempo_exists = os.path.isdir(tempo_dir)
     tempo_count = 0
     tempo_latest = None
@@ -119,7 +113,7 @@ def check_data_status():
 
 
     # Check Clarity data
-    clarity_dir = os.path.join(DATA_DIR, 'clarity')
+    clarity_dir = root / 'clarity'
     clarity_exists = os.path.isdir(clarity_dir)
     clarity_count = 0
     clarity_latest = None
@@ -140,7 +134,7 @@ def check_data_status():
 
 
     # Check fused data
-    fused_dir = os.path.join(DATA_DIR, 'fused')
+    fused_dir = root / 'fused'
     fused_exists = os.path.isdir(fused_dir)
     fused_count = 0
     fused_latest = None
@@ -256,7 +250,7 @@ def clarity_data_file(request, filename):
       /data/clarity/daily_community_2025-09-13.geojson
       /data/clarity/monthly_pixel_2025-09.geojson
     """
-    clarity_dir = os.path.join(settings.BASE_DIR, 'dashboard', 'data', 'clarity')
+    clarity_dir = map_data_dir() / 'clarity'
     file_path = os.path.join(clarity_dir, filename)
 
     # Prevent path traversal attacks
@@ -279,10 +273,13 @@ def clarity_data_file(request, filename):
 # API
 def clarity_dates_index(request):
     """
-    Serve the dates.json index file from dashboard/data/.
+    Serve the active Clarity index, falling back to the legacy top-level index.
     URL pattern: /api/clarity-dates/
     """
-    dates_file = os.path.join(settings.BASE_DIR, 'dashboard', 'data', 'dates.json')
+    root = map_data_dir()
+    dates_file = root / 'clarity' / 'dates.json'
+    if not dates_file.is_file():
+        dates_file = root / 'dates.json'
 
     if not os.path.isfile(dates_file):
         return JsonResponse({"error": "dates.json not found"}, status=404)
@@ -303,7 +300,7 @@ def tempo_data_file(request, filename):
       /data/tempo/TEMPOdaily_dates.json
       /data/tempo/day_2025-09-01.geojson
     """
-    tempo_dir = os.path.join(settings.BASE_DIR, 'dashboard', 'data', 'tempo')
+    tempo_dir = map_data_dir() / 'tempo'
     file_path = os.path.join(tempo_dir, filename)
 
     # Prevent path traversal attacks
@@ -332,7 +329,7 @@ def fused_data_file(request, filename):
       /data/fused/2025-09-01.geojson
       /data/fused/dates.json
     """
-    fused_dir = os.path.join(settings.BASE_DIR, 'dashboard', 'data', 'fused')
+    fused_dir = map_data_dir() / 'fused'
     file_path = os.path.join(fused_dir, filename)
 
     # Prevent path traversal attacks
@@ -369,7 +366,7 @@ def _scan_data_files(source):
       - YYYY-MM-DD.json/geojson -> "daily"
       - else              -> "other"
     """
-    source_dir = os.path.join(DATA_DIR, source)
+    source_dir = os.path.join(map_data_dir(), source)
     if not os.path.isdir(source_dir):
         return []
 
@@ -511,7 +508,7 @@ def export_data_file(request):
 
     fmt = request.GET.get('format', 'geojson').lower()
 
-    source_dir = os.path.join(DATA_DIR, source)
+    source_dir = os.path.join(map_data_dir(), source)
     file_path = os.path.join(source_dir, filename)
 
     # Prevent path traversal

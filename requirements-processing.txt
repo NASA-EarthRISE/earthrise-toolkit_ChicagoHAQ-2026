@@ -1,4 +1,4 @@
--r ../requirements.txt
+-r requirements.txt
 geopandas==1.2.1
 h5netcdf==1.9.0
 h5py==3.16.0

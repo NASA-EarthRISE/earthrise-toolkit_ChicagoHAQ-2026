@@ -1,17 +1,8 @@
 # Chicago NO₂ viewer pilot
 
-This worktree serves September 1–7, 2025 (UTC). The viewer converts hourly times to Chicago time, so the last evening has limited coverage. Monthly views summarize only the pilot week. Community statistics retain the original study data.
+To run the [bundled demo](../README.md#run-the-map-demo), install the viewer dependencies and run `python manage.py load_demo_data`. The instructions below are for rebuilding the data from original sources.
 
-## Open the viewer
-
-From the reconstruction worktree in PowerShell, use the existing environment if the server has stopped.
-
-```powershell
-$python = '..\ChicagoHAQ-data\env\Scripts\python.exe'
-& $python -B -X utf8 manage.py runserver 127.0.0.1:8017 --noreload
-```
-
-Open [the daily map](http://127.0.0.1:8017/map/daily/). September 4 has good satellite coverage. External basemap tiles and JavaScript libraries require internet access.
+The demo covers September 1–7, 2025 (UTC). The viewer converts hourly times to Chicago time, so the last evening has limited coverage. Monthly views summarize the pilot week. Community statistics retain the original study data.
 
 ## Source data
 
@@ -34,21 +25,23 @@ There are 332 additional TEMPO community-date pairs without archive counterparts
 
 ## Rebuild the pilot
 
-Run in a fresh worktree of this branch, with a separate data directory. The commands use Python 3.12 and a local Earthdata Login entry for `urs.earthdata.nasa.gov` in the user's `_netrc` on Windows or `.netrc` on Unix. Review required NASA agreements in [Earthdata Login](https://urs.earthdata.nasa.gov/profile). Keep credentials outside this project.
+Use a fresh external data directory and a separate Python 3.12 environment. Set up a local Earthdata Login entry for `urs.earthdata.nasa.gov` in your home directory's `_netrc` on Windows or `.netrc` on Unix. Review the applicable NASA agreements in [Earthdata Login](https://urs.earthdata.nasa.gov/profile). Keep credentials outside this project.
+
+Run these commands from the project root in PowerShell. Stop on any error. Completed days and scans are reused if you retry the download. The build steps regenerate the external intermediate and processed folders. They assume this specific pilot week and grid, even though the downloader supports other dates.
 
 ```powershell
-$data = '..\ChicagoHAQ-data'
+$data = '..\ChicagoHAQ-rebuild'
 python -m venv "$data\env"
 $python = "$data\env\Scripts\python.exe"
-& $python -m pip install -r processing-scripts/requirements-pilot.txt
-& $python -B -X utf8 processing-scripts/fetch_clarity.py $data
-& $python -B -X utf8 processing-scripts/fetch_earthdata.py $data tempo
-& $python -B -X utf8 processing-scripts/fetch_earthdata.py $data merra2
+& $python -m pip install -r requirements-processing.txt
+& $python manage.py download_data --start 2025-09-01 --end 2025-09-07 --output $data
 & $python -B -X utf8 processing-scripts/build_pilot.py $data clarity
 & $python -B -X utf8 processing-scripts/build_pilot.py $data tempo
 & $python -B -X utf8 processing-scripts/aggregate_pilot.py $data
 & $python -B -X utf8 processing-scripts/estimate_pilot.py $data
-& $python -B -X utf8 processing-scripts/install_pilot.py $data
+& $python -B -X utf8 processing-scripts/install_pilot.py $data --validate-only
 ```
 
-Stop on any error. Downloaders reuse existing raw files. The build commands regenerate intermediate and processed outputs in the chosen external data folder. The installer checks the layer files and refuses to overwrite any differing viewer file. Use a fresh target for a new release. The pilot builders and sidebar assume these seven dates. Longer periods need a separate build and enough training dates for each weekday and season.
+The last command builds the monthly sensor summary and checks the processed layers. Review the two comparison CSV files in `intermediate/`. Running the installer without `--validate-only` copies the pilot into the regular map folders and can take priority over the bundled week. Use a separate test checkout for that operation.
+
+To package a reviewed release, run `python sample-data/package_demo.py ../ChicagoHAQ-rebuild/processed ../ChicagoHAQ-rebuild/demo.tar.xz`. The output must be a new file. Review its contents and SHA-256 digest before updating the archive and checksum in `dashboard/management/commands/load_demo_data.py`. Keep the source credits, dates and limitations in sync. Run `python manage.py test dashboard.test_demo` to check the installed data and routes.
