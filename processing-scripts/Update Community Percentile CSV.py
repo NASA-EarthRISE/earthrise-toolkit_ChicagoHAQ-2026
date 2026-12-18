@@ -1,12 +1,13 @@
 import pandas as pd
 
-rankings_path = r"C:\Users\kphung\Documents\Temp Folder\2026_Sum_LaRC_Chicago_HAQ\dashboard\data\community_statistics\community_rankings_ground_vs_tempo.csv"
+from processing_paths import COMMUNITY_STATS_DIR, FUSION_CSV
 
-fused_path = r"C:\Users\kphung\Documents\Temp Folder\fusion_by_community.csv"
+rankings_path = COMMUNITY_STATS_DIR / "community_rankings_ground_vs_tempo.csv"
+output_path = rankings_path.with_stem(f"{rankings_path.stem}_with_fused")
 
 # Read files
 rankings_df = pd.read_csv(rankings_path)
-fused_df = pd.read_csv(fused_path)
+fused_df = pd.read_csv(FUSION_CSV)
 
 # Match naming convention
 fused_df["community"] = fused_df["community"].str.title()
@@ -52,11 +53,6 @@ updated = rankings_df.merge(
 )
 
 # Save
-output_path = rankings_path.replace(
-    ".csv",
-    "_with_fused.csv"
-)
-
 updated.to_csv(output_path, index=False)
 
 print(f"Saved: {output_path}")

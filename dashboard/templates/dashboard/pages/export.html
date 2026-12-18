@@ -31,6 +31,9 @@
     <!-- Data File Export -->
     <div class="export-tab-content active" id="tab-data" style="display:block;">
       <h2>Export Data Files</h2>
+      {% if demo_mode %}
+      <p>Demo files cover September 1&ndash;7, 2025. Monthly files cover this week only. Surface estimates are experimental.</p>
+      {% endif %}
 
       <!-- Data Source Filter -->
       <h3>Data Source</h3>
@@ -43,13 +46,8 @@
       <!-- Spatial Scale Filter -->
       <h3>Spatial/Temporal Scale</h3>
       <div class="form-group">
-<<<<<<< HEAD
         <select id="data-file-type" aria-label="Spatial/Temporal Scale" onchange="loadDataFiles()">
           <option value="">All types</option>
-=======
-        <select id="data-file-type" onchange="loadDataFiles()">
-          <option value="">All Types</option>
->>>>>>> 14055b7f8422a05f5dabfac764e937d71783b0a6
           <option value="daily">Hourly</option>
           <option value="daily_pixel">Daily Average</option>
           <option value="daily_community">Daily Community Average</option>

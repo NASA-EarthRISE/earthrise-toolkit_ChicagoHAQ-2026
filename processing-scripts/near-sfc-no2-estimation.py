@@ -11,9 +11,10 @@ from sklearn.metrics import mean_squared_error, r2_score, root_mean_squared_erro
 from sklearn.preprocessing import StandardScaler
 
 import warnings
-warnings.filterwarnings('ignore')
 
-datapath = "/home/nlring/Documents/01_Research/larc-chicago-haq/datasets/"
+from processing_paths import DATA_DIR, ESTIMATES_CSV, HOURLY_CSV, MODEL_VALUES_CSV
+
+warnings.filterwarnings('ignore')
 
 #Choose whether to save plots
 save_plots = False
@@ -51,7 +52,7 @@ weekday_map = {
     6: 'Sunday'
 }
 
-hourly = pd.read_csv(datapath+"fulldat-hourly-timeseries.csv")
+hourly = pd.read_csv(HOURLY_CSV)
 hourly['datetime'] = pd.to_datetime(hourly['datetime'], errors='coerce')
 hourly['month'] = hourly['datetime'].dt.month
 hourly['hour'] = hourly['datetime'].dt.hour
@@ -167,24 +168,21 @@ for season in sorted(hourly['season'].dropna().unique()):
         })
 
 model_vals = pd.DataFrame(month_results)
-model_vals.to_csv(datapath+"seasonal-weekday-model-values.csv")
+model_vals.to_csv(MODEL_VALUES_CSV)
 
 monthly_estimates_df = pd.concat(monthly_estimates, axis=0, ignore_index=True)
 
 monthly_estimates_df = monthly_estimates_df.sort_values(by='datetime')
 monthly_estimates_df['month'] = monthly_estimates_df['datetime'].dt.month
 
-monthly_estimates_df.to_csv(datapath + "seasonal-dayofweek-no2-estimates.csv")
+monthly_estimates_df.to_csv(ESTIMATES_CSV)
 
 scale_factors = pd.DataFrame(scale_factor_rows)
 
 scale_factor_means = scale_factors.pivot(index=['season', 'weekday'], columns='variable', values='mean').add_prefix('scale_mean_')
 scale_factor_values = scale_factors.pivot(index=['season', 'weekday'], columns='variable', values='scale_factor').add_prefix('scale_fact_')
-scale_factor_wide = pd.concat([scale_factor_means, scale_factor_val])
+scale_factor_wide = pd.concat([scale_factor_means, scale_factor_values], axis=1).reset_index()
 
-pixel_rast = rel_ent_pixel_wide.set_index(['latitude', 'longitude']).to_xarray()
-
-
-scale_factors.to_csv(datapath + 'seasonal-weekday-scale-factors.csv', index=False)
-scale_factor_wide.to_csv(datapath + 'seasonal-weekday-scale-factors-wide.csv', index=False)
+scale_factors.to_csv(DATA_DIR / 'seasonal-weekday-scale-factors.csv', index=False)
+scale_factor_wide.to_csv(DATA_DIR / 'seasonal-weekday-scale-factors-wide.csv', index=False)
 

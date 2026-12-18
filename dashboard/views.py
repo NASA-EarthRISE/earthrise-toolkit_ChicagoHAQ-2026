@@ -2,6 +2,8 @@ from django.shortcuts import render
 from django.http import JsonResponse, HttpResponseNotFound, HttpResponse
 from django.conf import settings
 
+from dashboard.map_data import map_data_dir, map_file
+
 import re
 import json
 import os
@@ -14,20 +16,11 @@ from django.utils.timezone import datetime, now
 # To define a new URL from urls.py, scroll to the "URL View Requests Defined Below" section at line 164
 # Note: Terminal command for running/updating server = python manage.py runserver
 
-# Add link to website to the server terminal output
-print("View site in browser at: http://127.0.0.1:8000/\n")
-
 # - - -
 
 # Home (System Status) Page: 
 # Capture server startup time when the module is first loaded (server starts)
 SERVER_START_TIME = now()
-
-
-# Local Data Status Check:
-# Checks local data directories for TEMPO, Clarity, and Fused data files
-# and returns status info for the "System Status" section on home page.
-DATA_DIR = os.path.join(settings.BASE_DIR, 'dashboard', 'data')
 
 
 # File-Based Actitivty Log
@@ -97,13 +90,14 @@ def check_data_status():
         'sources': []
     }
 
+    root = map_data_dir()
     # Check TEMPO data
-    tempo_dir = os.path.join(DATA_DIR, 'tempo')
+    tempo_dir = root / 'tempo'
     tempo_exists = os.path.isdir(tempo_dir)
     tempo_count = 0
     tempo_latest = None
     if tempo_exists:
-        tempo_files = [f for f in os.listdir(tempo_dir) if os.path.isfile(os.path.join(tempo_dir, f))]
+        tempo_files = [f for f in os.listdir(tempo_dir) if map_file(tempo_dir, f) is not None]
         tempo_count = len(tempo_files)
         if tempo_files:
             tempo_latest = sorted(tempo_files)[-1]
@@ -119,12 +113,12 @@ def check_data_status():
 
 
     # Check Clarity data
-    clarity_dir = os.path.join(DATA_DIR, 'clarity')
+    clarity_dir = root / 'clarity'
     clarity_exists = os.path.isdir(clarity_dir)
     clarity_count = 0
     clarity_latest = None
     if clarity_exists:
-        clarity_files = [f for f in os.listdir(clarity_dir) if os.path.isfile(os.path.join(clarity_dir, f))]
+        clarity_files = [f for f in os.listdir(clarity_dir) if map_file(clarity_dir, f) is not None]
         clarity_count = len(clarity_files)
         if clarity_files:
             clarity_latest = sorted(clarity_files)[-1]
@@ -140,12 +134,12 @@ def check_data_status():
 
 
     # Check fused data
-    fused_dir = os.path.join(DATA_DIR, 'fused')
+    fused_dir = root / 'fused'
     fused_exists = os.path.isdir(fused_dir)
     fused_count = 0
     fused_latest = None
     if fused_exists:
-        fused_files = [f for f in os.listdir(fused_dir) if os.path.isfile(os.path.join(fused_dir, f))]
+        fused_files = [f for f in os.listdir(fused_dir) if map_file(fused_dir, f) is not None]
         fused_count = len(fused_files)
         if fused_files:
             fused_latest = sorted(fused_files)[-1]
@@ -256,15 +250,9 @@ def clarity_data_file(request, filename):
       /data/clarity/daily_community_2025-09-13.geojson
       /data/clarity/monthly_pixel_2025-09.geojson
     """
-    clarity_dir = os.path.join(settings.BASE_DIR, 'dashboard', 'data', 'clarity')
-    file_path = os.path.join(clarity_dir, filename)
-
-    # Prevent path traversal attacks
-    if not os.path.abspath(file_path).startswith(os.path.abspath(clarity_dir)):
-        return HttpResponseNotFound("Invalid file path")
-
-    if not os.path.isfile(file_path):
-        return HttpResponseNotFound(f"File not found: {filename}")
+    file_path = map_file(map_data_dir() / 'clarity', filename)
+    if file_path is None:
+        return HttpResponseNotFound("Map file not found")
 
     # Determine content type
     content_type, _ = mimetypes.guess_type(filename)
@@ -279,12 +267,12 @@ def clarity_data_file(request, filename):
 # API
 def clarity_dates_index(request):
     """
-    Serve the dates.json index file from dashboard/data/.
+    Serve the active Clarity index, falling back to the legacy top-level index.
     URL pattern: /api/clarity-dates/
     """
-    dates_file = os.path.join(settings.BASE_DIR, 'dashboard', 'data', 'dates.json')
-
-    if not os.path.isfile(dates_file):
+    root = map_data_dir()
+    dates_file = map_file(root / 'clarity', 'dates.json') or map_file(root, 'dates.json')
+    if dates_file is None:
         return JsonResponse({"error": "dates.json not found"}, status=404)
 
     with open(dates_file, 'r', encoding='utf-8') as f:
@@ -303,15 +291,9 @@ def tempo_data_file(request, filename):
       /data/tempo/TEMPOdaily_dates.json
       /data/tempo/day_2025-09-01.geojson
     """
-    tempo_dir = os.path.join(settings.BASE_DIR, 'dashboard', 'data', 'tempo')
-    file_path = os.path.join(tempo_dir, filename)
-
-    # Prevent path traversal attacks
-    if not os.path.abspath(file_path).startswith(os.path.abspath(tempo_dir)):
-        return HttpResponseNotFound("Invalid file path")
-
-    if not os.path.isfile(file_path):
-        return HttpResponseNotFound(f"File not found: {filename}")
+    file_path = map_file(map_data_dir() / 'tempo', filename)
+    if file_path is None:
+        return HttpResponseNotFound("Map file not found")
 
     # Determine content type
     content_type, _ = mimetypes.guess_type(filename)
@@ -332,15 +314,9 @@ def fused_data_file(request, filename):
       /data/fused/2025-09-01.geojson
       /data/fused/dates.json
     """
-    fused_dir = os.path.join(settings.BASE_DIR, 'dashboard', 'data', 'fused')
-    file_path = os.path.join(fused_dir, filename)
-
-    # Prevent path traversal attacks
-    if not os.path.abspath(file_path).startswith(os.path.abspath(fused_dir)):
-        return HttpResponseNotFound("Invalid file path")
-
-    if not os.path.isfile(file_path):
-        return HttpResponseNotFound(f"File not found: {filename}")
+    file_path = map_file(map_data_dir() / 'fused', filename)
+    if file_path is None:
+        return HttpResponseNotFound("Map file not found")
 
     # Determine content type
     content_type, _ = mimetypes.guess_type(filename)
@@ -369,14 +345,14 @@ def _scan_data_files(source):
       - YYYY-MM-DD.json/geojson -> "daily"
       - else              -> "other"
     """
-    source_dir = os.path.join(DATA_DIR, source)
+    source_dir = map_data_dir() / source
     if not os.path.isdir(source_dir):
         return []
 
     files = []
     for f in sorted(os.listdir(source_dir)):
-        full_path = os.path.join(source_dir, f)
-        if not os.path.isfile(full_path):
+        full_path = map_file(source_dir, f)
+        if full_path is None:
             continue
 
         # File extension
@@ -511,15 +487,9 @@ def export_data_file(request):
 
     fmt = request.GET.get('format', 'geojson').lower()
 
-    source_dir = os.path.join(DATA_DIR, source)
-    file_path = os.path.join(source_dir, filename)
-
-    # Prevent path traversal
-    if not os.path.abspath(file_path).startswith(os.path.abspath(source_dir)):
-        return HttpResponseNotFound('Invalid file path')
-
-    if not os.path.isfile(file_path):
-        return HttpResponseNotFound(f'File not found: {filename}')
+    file_path = map_file(map_data_dir() / source, filename)
+    if file_path is None:
+        return HttpResponseNotFound("Map file not found")
 
     if filename.endswith('.csv'):
         with open(file_path, 'rb') as f:

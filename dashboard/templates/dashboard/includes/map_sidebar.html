@@ -1,5 +1,13 @@
 {% load static %}
 
+{% if demo_mode %}
+<div class="sidebar-section">
+    <h3>September 1&ndash;7, 2025 demo</h3>
+    <p>Daily files use UTC. Monthly maps summarize this week only.
+    Surface estimates are experimental. Community statistics cover the original study.</p>
+</div>
+{% endif %}
+
 <!-- Select Region -->
 <div class="sidebar-section">
     <h3>Region</h3>
@@ -79,7 +87,7 @@
             <input type="radio" name="dataProduct" value="openaq" checked /> Open Air Chicago
         </label>
         <label class="layer-item" style="display:block; margin-bottom:.4rem;">
-            <input type="radio" name="dataProduct" value="fusion" /> Ground Surface Estimate
+            <input type="radio" name="dataProduct" value="fusion" /> Ground Surface Estimate{% if demo_mode %} (demo){% endif %}
         </label>
     </div>
 </div>

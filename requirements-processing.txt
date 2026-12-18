@@ -1,0 +1,10 @@
+-r requirements.txt
+geopandas==1.2.1
+h5netcdf==1.9.0
+h5py==3.16.0
+ijson==3.6.0
+netCDF4==1.7.6
+requests==2.34.2
+scikit-learn==1.10.0
+scipy==1.18.1
+xarray==2026.12.0
